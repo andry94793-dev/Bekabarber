@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Запись в барбершоп</title>
+<meta name="claude:search" content="Прототип Telegram Mini App для онлайн-записи в барбершоп. Клиент выбирает услуги, мастера, дату и время, вводит имя и телефон и подтверждает запись. Интерфейс в стиле мобильного приложения, подстраивается под светлую и тёмную тему Telegram.">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:var(--tg-theme-bg-color,light-dark(#ffffff,#141414));
+ --bg2:var(--tg-theme-secondary-bg-color,light-dark(#f1f1f3,#1f1f1f));
+ --ink:var(--tg-theme-text-color,light-dark(#141414,#f4f4f4));
+ --hint:var(--tg-theme-hint-color,light-dark(#7a7a80,#9a9aa0));
+ --acc:var(--tg-theme-button-color,#c8102e);
+ --acc-ink:var(--tg-theme-button-text-color,#ffffff);
+ --link:var(--tg-theme-link-color,light-dark(#c8102e,#ff5a6e));
+ --line:light-dark(#e3e3e7,#2c2c2e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+.app{max-width:560px;margin:0 auto;padding:0 16px 120px}
+header.hero{margin:0 -16px;padding:28px 16px 22px;background:#151515;color:#fff;position:relative;overflow:hidden}
+.hero svg.pole{position:absolute;right:16px;top:18px;width:46px;height:120px}
+.hero h1{font:600 34px/1.05 Oswald,sans-serif;margin:0 0 6px;letter-spacing:.5px}
+.hero p{margin:0;color:#bdbdbd;font-size:15px;max-width:70%}
+.steps{display:flex;gap:6px;margin:16px 0 4px}
+.steps i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.steps i.on{background:var(--acc)}
+h2{font:600 22px/1.15 Oswald,sans-serif;margin:18px 0 4px}
+.sub{color:var(--hint);font-size:14px;margin:0 0 12px}
+.list{display:grid;gap:8px}
+.card{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;border-radius:14px;border:1.5px solid transparent;background:var(--bg2);cursor:pointer;min-height:44px}
+.card:focus-visible,.chip:focus-visible,.slot:focus-visible,.btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.card.sel{border-color:var(--acc)}
+.card .t{flex:1}
+.card b{display:block;font-weight:600}
+.card small{color:var(--hint);font-size:13px}
+.price{font-weight:600;white-space:nowrap}
+.tick{width:24px;height:24px;border-radius:50%;border:2px solid var(--hint);flex:none;display:grid;place-items:center}
+.sel .tick{background:var(--acc);border-color:var(--acc)}
+.sel .tick::after{content:"";width:6px;height:11px;border:solid var(--acc-ink);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.ava{width:48px;height:48px;border-radius:50%;flex:none;display:grid;place-items:center;font:600 18px Oswald,sans-serif;color:#fff}
+.stars{color:#e8a317;font-size:13px}
+.dates{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;margin:0 -2px}
+.chip{flex:none;scroll-snap-align:start;width:58px;padding:8px 0;border-radius:12px;background:var(--bg2);border:1.5px solid transparent;text-align:center;cursor:pointer}
+.chip small{display:block;color:var(--hint);font-size:13px}
+.chip b{font-size:18px}
+.chip.sel{background:var(--acc);color:var(--acc-ink)}.chip.sel small{color:inherit;opacity:.85}
+.chip.off{opacity:.4;cursor:default}
+.slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+.slot{padding:11px 0;border-radius:10px;background:var(--bg2);border:1.5px solid transparent;cursor:pointer;font-weight:500;min-height:44px}
+.slot.sel{background:var(--acc);color:var(--acc-ink)}
+.slot:disabled{opacity:.35;text-decoration:line-through;cursor:default}
+label{display:block;font-size:14px;color:var(--hint);margin:12px 0 4px}
+input,textarea{width:100%;font:16px Inter,sans-serif;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg2);color:var(--ink)}
+input:focus,textarea:focus{outline:none;border-color:var(--acc)}
+.sum{background:var(--bg2);border-radius:14px;padding:14px;margin-top:12px}
+.sum div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+.sum div:last-child{border:0;font-weight:600;font-size:18px}
+.sum span:first-child{color:var(--hint)}
+.sum span:last-child{text-align:right}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.bar .in{max-width:528px;margin:0 auto;display:flex;gap:8px}
+.btn{flex:1;min-height:48px;border:0;border-radius:12px;background:var(--acc);color:var(--acc-ink);font-weight:600;cursor:pointer}
+.btn.ghost{flex:0 0 auto;padding:0 18px;background:var(--bg2);color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.done{text-align:center;padding:40px 8px}
+.done .ok{width:72px;height:72px;border-radius:50%;background:var(--acc);margin:0 auto 16px;display:grid;place-items:center}
+.done .ok::after{content:"";width:14px;height:26px;border:solid var(--acc-ink);border-width:0 4px 4px 0;transform:rotate(45deg) translate(-2px,-2px)}
+.note{color:var(--hint);font-size:13px;margin-top:18px}
+.link{background:none;border:0;color:var(--link);cursor:pointer;padding:10px;font-weight:500}
+.mine{margin-top:10px}
+@media(prefers-reduced-motion:no-preference){.card,.chip,.slot{transition:border-color .15s,background .15s}}
+</style>
+</head>
+<body>
+<div class="app">
+ <header class="hero">
+  <svg class="pole" viewBox="0 0 46 120" aria-hidden="true">
+   <defs><pattern id="st" width="46" height="24" patternUnits="userSpaceOnUse" patternTransform="skewY(-28)"><rect width="46" height="8" fill="#c8102e"/><rect y="8" width="46" height="8" fill="#fff"/><rect y="16" width="46" height="8" fill="#1d4ed8"/></pattern></defs>
+   <rect x="13" y="0" width="20" height="8" rx="3" fill="#bdbdbd"/>
+   <rect x="15" y="8" width="16" height="104" rx="8" fill="url(#st)"/>
+   <rect x="13" y="112" width="20" height="8" rx="3" fill="#bdbdbd"/>
+  </svg>
+  <h1>Барбершоп «Бритва»</h1>
+  <p>ул. Примерная, 12 · ежедневно 10:00–21:00</p>
+ </header>
+ <div class="steps" id="steps"></div>
+ <main id="view"></main>
+ <p class="note" id="demo" hidden>Демо-режим: открыто вне Telegram. Мастера, цены и занятые слоты здесь примерные.</p>
+</div>
+<div class="bar" id="bar"><div class="in"><button class="btn ghost" id="back" hidden>Назад</button><button class="btn" id="next">Далее</button></div></div>
+
+<script>
+{
+const tg = window.Telegram?.WebApp;
+const inTg = !!(tg && tg.initData);
+
+// ---- Демо-данные (заменить на данные с бэкенда) ----
+const SERVICES = [
+ {id:'cut', name:'Мужская стрижка', min:60, price:1800},
+ {id:'fade', name:'Стрижка фейд', min:60, price:2000},
+ {id:'beard', name:'Моделирование бороды', min:30, price:1000},
+ {id:'combo', name:'Стрижка + борода', min:90, price:2600},
+ {id:'shave', name:'Королевское бритьё', min:45, price:1500},
+ {id:'kid', name:'Детская стрижка (до 12 лет)', min:45, price:1300},
+ {id:'camo', name:'Камуфляж седины', min:30, price:900}
+];
+const MASTERS = [
+ {id:'any', name:'Любой мастер', note:'Подберём свободного', color:'#6b7280'},
+ {id:'artem', name:'Артём', note:'Топ-барбер · 8 лет', rate:4.9, color:'#c8102e', k:1.2},
+ {id:'ilya', name:'Илья', note:'Барбер · 4 года', rate:4.8, color:'#1d4ed8', k:1},
+ {id:'max', name:'Максим', note:'Барбер · 3 года', rate:4.7, color:'#0f766e', k:1},
+ {id:'den', name:'Денис', note:'Младший барбер', rate:4.6, color:'#7c3aed', k:.85}
+];
+const OPEN = 10, CLOSE = 21;
+const WD = ['вс','пн','вт','ср','чт','пт','сб'];
+const MON = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const STEPS = ['services','master','time','contact','confirm'];
+
+let S = {step:0, svc:[], master:null, date:null, time:null, name:'', phone:'', comment:'', done:false};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rub = n => n.toLocaleString('ru-RU') + ' ₽';
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const k = () => MASTERS.find(m => m.id === S.master)?.k || 1;
+const picked = () => SERVICES.filter(s => S.svc.includes(s.id));
+const total = () => Math.round(picked().reduce((a,s) => a + s.price, 0) * k() / 50) * 50;
+const dur = () => picked().reduce((a,s) => a + s.min, 0);
+const haptic = t => { try { tg?.HapticFeedback?.selectionChanged(); } catch(e){} };
+
+// Псевдо-занятость слотов: стабильная для даты и мастера (на бэкенде будет реальная)
+function busy(date, master, t){
+ let h = 0; for (const c of date + master + t) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+ return h % 10 < 3;
+}
+function slots(){
+ const out = [], d = dur() || 60, now = new Date(), today = S.date === ymd(now);
+ for (let m = OPEN*60; m + d <= CLOSE*60; m += 30){
+  const t = `${String(m/60|0).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+  const past = today && m <= now.getHours()*60 + now.getMinutes() + 30;
+  out.push({t, off: past || busy(S.date, S.master, t)});
+ }
+ return out;
+}
+
+function render(){
+ $('steps').innerHTML = STEPS.map((_, i) => `<i class="${i <= S.step && !S.done ? 'on' : S.done ? 'on' : ''}"></i>`).join('');
+ const v = $('view');
+ if (S.done) return renderDone(v);
+ const st = STEPS[S.step];
+ if (st === 'services'){
+  v.innerHTML = `<h2>Выберите услуги</h2><p class="sub">Можно несколько</p><div class="list">` +
+   SERVICES.map(s => `<button class="card ${S.svc.includes(s.id)?'sel':''}" data-svc="${s.id}"><span class="tick"></span><span class="t"><b>${esc(s.name)}</b><small>${s.min} мин</small></span><span class="price">от ${rub(s.price)}</span></button>`).join('') + `</div>`;
+ }
+ if (st === 'master'){
+  v.innerHTML = `<h2>Выберите мастера</h2><p class="sub">Цена зависит от уровня мастера</p><div class="list">` +
+   MASTERS.map(m => `<button class="card ${S.master===m.id?'sel':''}" data-master="${m.id}"><span class="ava" style="background:${m.color}">${m.id==='any'?'?':esc(m.name[0])}</span><span class="t"><b>${esc(m.name)}</b><small>${esc(m.note)}</small>${m.rate?`<div class="stars">★ ${m.rate}</div>`:''}</span><span class="tick"></span></button>`).join('') + `</div>`;
+ }
+ if (st === 'time'){
+  const days = [...Array(14)].map((_, i) => { const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+i); return d; });
+  if (!S.date) S.date = ymd(days[0]);
+  const sl = slots();
+  const d0 = parse(S.date);
+  v.innerHTML = `<h2>Дата и время</h2><p class="sub">${d0.getDate()} ${MON[d0.getMonth()]}, длительность ${dur()} мин</p>
+   <div class="dates" id="dates">` + days.map(d => `<button class="chip ${ymd(d)===S.date?'sel':''}" data-date="${ymd(d)}"><small>${WD[d.getDay()]}</small><b>${d.getDate()}</b></button>`).join('') + `</div>
+   <div class="slots">` + (sl.some(x => !x.off) ? sl.map(x => `<button class="slot ${S.time===x.t?'sel':''}" data-time="${x.t}" ${x.off?'disabled':''}>${x.t}</button>`).join('') : '') + `</div>` +
+   (sl.some(x => !x.off) ? '' : `<p class="sub">На этот день свободного времени нет, выберите другой.</p>`);
+  const sel = v.querySelector('.chip.sel'); sel?.scrollIntoView({inline:'nearest', block:'nearest'});
+ }
+ if (st === 'contact'){
+  v.innerHTML = `<h2>Ваши данные</h2><p class="sub">Мастер свяжется, если что-то изменится</p>
+   <label for="f-name">Имя</label><input id="f-name" autocomplete="name" value="${esc(S.name)}" placeholder="Как к вам обращаться">
+   <label for="f-phone">Телефон</label><input id="f-phone" type="tel" inputmode="tel" autocomplete="tel" value="${esc(S.phone)}" placeholder="+7 900 000-00-00">
+   <label for="f-comment">Комментарий (необязательно)</label><textarea id="f-comment" rows="2" placeholder="Пожелания мастеру">${esc(S.comment)}</textarea>`;
+ }
+ if (st === 'confirm'){
+  const m = MASTERS.find(x => x.id === S.master), d = parse(S.date);
+  v.innerHTML = `<h2>Проверьте запись</h2><div class="sum">
+   <div><span>Услуги</span><span>${picked().map(s => esc(s.name)).join(', ')}</span></div>
+   <div><span>Мастер</span><span>${esc(m.name)}</span></div>
+   <div><span>Когда</span><span>${WD[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]}, ${S.time}</span></div>
+   <div><span>Длительность</span><span>${dur()} мин</span></div>
+   <div><span>Клиент</span><span>${esc(S.name)}, ${esc(S.phone)}</span></div>
+   ${S.comment ? `<div><span>Комментарий</span><span>${esc(S.comment)}</span></div>` : ''}
+   <div><span>Итого</span><span>${rub(total())}</span></div></div>
+   <p class="note">Оплата в барбершопе после услуги. Отменить запись можно не позднее чем за 2 часа.</p>`;
+ }
+ syncButtons();
+ window.scrollTo({top:0});
+}
+
+function renderDone(v){
+ const d = parse(S.date);
+ v.innerHTML = `<div class="done"><div class="ok"></div><h2>Вы записаны!</h2>
+  <p class="sub">${WD[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]} в ${S.time}<br>${esc(MASTERS.find(x=>x.id===S.master).name)} · ${rub(total())}</p>
+  <p class="sub">Напомним в Telegram за 2 часа до визита.</p>
+  <button class="link" id="again">Записаться ещё</button></div>`;
+ syncButtons();
+}
+
+function valid(){
+ const st = STEPS[S.step];
+ if (st === 'services') return S.svc.length > 0;
+ if (st === 'master') return !!S.master;
+ if (st === 'time') return !!S.time;
+ if (st === 'contact') return S.name.trim().length > 1 && S.phone.replace(/\D/g,'').length >= 10;
+ return true;
+}
+function label(){
+ const st = STEPS[S.step];
+ if (st === 'services') return S.svc.length ? `Далее · от ${rub(total())}` : 'Выберите услугу';
+ if (st === 'confirm') return `Записаться · ${rub(total())}`;
+ return 'Далее';
+}
+
+function syncButtons(){
+ const ok = valid(), text = label();
+ if (inTg){
+  $('bar').hidden = true;
+  const mb = tg.MainButton;
+  if (S.done){ mb.hide(); tg.BackButton.hide(); return; }
+  mb.setText(text);
+  ok ? mb.enable() : mb.disable();
+  mb.setParams({color: ok ? tg.themeParams.button_color : tg.themeParams.hint_color});
+  mb.show();
+  S.step > 0 ? tg.BackButton.show() : tg.BackButton.hide();
+ } else {
+  $('bar').hidden = S.done;
+  $('next').textContent = text;
+  $('next').disabled = !ok;
+  $('back').hidden = S.step === 0;
+ }
+}
+
+function next(){
+ if (!valid()) return;
+ if (STEPS[S.step] === 'confirm') return submit();
+ S.step++; render();
+}
+function back(){ if (S.step > 0){ S.step--; render(); } }
+
+function submit(){
+ const booking = {
+  services: S.svc, master: S.master, date: S.date, time: S.time,
+  duration: dur(), total: total(), name: S.name.trim(), phone: S.phone.trim(), comment: S.comment.trim(),
+  user_id: tg?.initDataUnsafe?.user?.id || null
+ };
+ // TODO: здесь будет POST на бэкенд (с tg.initData для проверки подписи).
+ // Пока: если приложение открыто кнопкой клавиатуры бота, данные уйдут боту через sendData.
+ try { localStorage.setItem('booking-last', JSON.stringify(booking)); } catch(e){}
+ try { tg?.HapticFeedback?.notificationOccurred('success'); } catch(e){}
+ S.done = true; render();
+ // sendData работает только при запуске с reply-кнопки бота и закрывает приложение.
+ if (inTg && tg.initDataUnsafe?.query_id === undefined && tg.sendData){
+  try { tg.sendData(JSON.stringify(booking)); } catch(e){}
+ }
+}
+
+// ---- События ----
+document.addEventListener('click', e => {
+ const b = e.target.closest('button'); if (!b) return;
+ if (b.dataset.svc){ const id = b.dataset.svc; S.svc = S.svc.includes(id) ? S.svc.filter(x => x !== id) : [...S.svc, id]; S.time = null; haptic(); render(); }
+ else if (b.dataset.master){ S.master = b.dataset.master; S.time = null; haptic(); render(); }
+ else if (b.dataset.date){ S.date = b.dataset.date; S.time = null; haptic(); render(); }
+ else if (b.dataset.time){ S.time = b.dataset.time; haptic(); render(); }
+ else if (b.id === 'next') next();
+ else if (b.id === 'back') back();
+ else if (b.id === 'again'){ S = {...S, step:0, svc:[], master:null, date:null, time:null, comment:'', done:false}; render(); }
+});
+document.addEventListener('input', e => {
+ const id = e.target.id;
+ if (id === 'f-name') S.name = e.target.value;
+ if (id === 'f-phone') S.phone = e.target.value;
+ if (id === 'f-comment') S.comment = e.target.value;
+ if (id.startsWith('f-')) syncButtons();
+});
+document.addEventListener('keydown', e => {
+ if (e.target.id === 'dates' || e.target.closest?.('#dates')){
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){ const c = e.target.closest('.chip'); const n = e.key === 'ArrowRight' ? c?.nextElementSibling : c?.previousElementSibling; n?.focus(); n?.scrollIntoView({inline:'nearest', block:'nearest'}); }
+ }
+});
+
+function start(saved){
+ if (saved && saved.step !== undefined) S = {...S, ...saved};
+ if (inTg){
+  tg.ready(); tg.expand();
+  try { tg.setHeaderColor('#151515'); } catch(e){}
+  const u = tg.initDataUnsafe?.user;
+  if (u && !S.name) S.name = [u.first_name, u.last_name].filter(Boolean).join(' ');
+  tg.MainButton.onClick(next);
+  tg.BackButton.onClick(back);
+  tg.onEvent('themeChanged', render);
+ } else {
+  $('demo').hidden = false;
+ }
+ window.claude?.hot?.snapshot(() => S);
+ render();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
